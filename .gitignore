@@ -1,0 +1,17 @@
+# Python önbellek dosyaları
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Sanal Ortamlar (Virtual Environments)
+venv/
+env/
+.venv/
+
+# Çevresel değişkenler ve gizli anahtarlar
+.env
+
+# Flask Oturum ve Çıktı Dosyaları
+instance/
+.webassets-cache
+

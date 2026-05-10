@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Veri Analisti</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Tailwind Configuration -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              // ChatGPT-like dark mode palette
+              chatbg: '#212121',
+              sidebg: '#171717',
+              inputbg: '#2f2f2f',
+              msgbot: '#2f2f2f', 
+            }
+          }
+        }
+      }
+    </script>
+</head>
+<body class="bg-chatbg text-white h-screen flex overflow-hidden font-sans selection:bg-blue-500/30">
+
+    <!-- Sidebar -->
+    <aside class="w-72 bg-sidebg border-r border-white/10 flex flex-col p-4 shadow-xl z-10 transition-all">
+        <div class="mb-8 mt-2 px-2 flex items-center justify-center space-x-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-green-400 to-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+                <i class="fa-solid fa-microchip text-white text-xl"></i>
+            </div>
+            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-blue-500">IoT Analyzer</h1>
+        </div>
+
+        <p class="text-xs text-gray-400 mb-4 px-2 uppercase tracking-wider font-semibold">Veri Seti Yönetimi</p>
+
+        <!-- Upload Container -->
+        <div class="bg-white/5 rounded-2xl p-4 border border-white/5 shadow-inner">
+            <input type="file" id="csv-file" accept=".csv" class="hidden">
+            <button id="upload-btn" class="w-full flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white py-3 px-4 rounded-xl transition-all duration-300 shadow-md">
+                <i class="fa-solid fa-file-arrow-up text-lg"></i>
+                <span class="font-medium">CSV Dosyası Yükle</span>
+            </button>
+            <div id="upload-status" class="text-gray-400 text-xs mt-3 text-center transition-all h-4">
+                Sohbeti başlatmak için dosya yükleyin
+            </div>
+        </div>
+
+        <div class="mt-auto mb-4 px-2 text-center text-gray-500 text-xs mt-4">
+            <p>Powered by Ollama <br> (Qwen2.5 | Yerel Model)</p>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col h-full relative">
+        <!-- Chat Container -->
+        <div id="chat-container" class="flex-1 overflow-y-auto w-full flex flex-col py-8 px-4 md:px-0 scroll-smooth custom-scrollbar">
+            
+            <!-- Default Welcome Empty State -->
+            <div class="flex w-full mb-8 justify-center items-center h-full flex-col opacity-50" id="empty-state">
+                <div class="w-20 h-20 mb-4 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-center shadow-xl">
+                    <i class="fa-solid fa-robot text-4xl text-gray-400"></i>
+                </div>
+                <h2 class="text-2xl font-semibold mb-2 text-center">Nasıl Yardımcı Olabilirim?</h2>
+                <p class="text-sm text-gray-400 max-w-sm text-center leading-relaxed">
+                    Sol taraftaki menüden veri analizi yapmak istediğiniz IoT <b>.csv</b> dosyasını yükleyerek başlayın.
+                </p>
+            </div>
+            
+        </div>
+
+        <!-- Input Area at Bottom -->
+        <div class="w-full bg-gradient-to-t from-chatbg via-chatbg to-transparent pb-6 pt-4 px-4 md:px-0 flex justify-center sticky bottom-0">
+            <div class="max-w-4xl w-full relative">
+                <!-- Textarea Wrap -->
+                <div class="bg-inputbg rounded-2xl shadow-[0_0_15px_rgba(0,0,0,0.4)] border border-white/10 flex items-end p-2 transition-all focus-within:border-white/30 focus-within:shadow-[0_0_20px_rgba(40,40,40,0.6)]">
+                    <textarea id="chat-input" disabled rows="1" placeholder="Lütfen önce CSV dosyası yükleyin..." class="w-full bg-transparent text-white placeholder-gray-500 p-3 pr-12 focus:outline-none resize-none max-h-48 overflow-y-auto disabled:opacity-50 disabled:cursor-not-allowed custom-scrollbar" style="min-height: 52px;"></textarea>
+                    
+                    <!-- Send Button -->
+                    <button id="send-btn" disabled class="absolute right-4 bottom-3.5 w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed group">
+                        <i class="fa-solid fa-paper-plane text-gray-300 group-hover:text-white transition-colors"></i>
+                    </button>
+                </div>
+                <div class="text-center mt-3 text-xs text-gray-500">
+                    Sistem yerel olarak çalışmaktadır ve verileriniz internete çıkmaz.
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Styling for Scrollbars and simple Markdown elements -->
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        
+        #chat-container::-webkit-scrollbar { width: 8px; }
+        #chat-container::-webkit-scrollbar-track { background: transparent; }
+        #chat-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+        #chat-container::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+        
+        /* Render markdown elements style inside msg-content */
+        .msg-content p { margin-bottom: 0.8rem; }
+        .msg-content p:last-child { margin-bottom: 0; }
+        .msg-content pre { 
+            background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 0.5rem; 
+            overflow-x: auto; margin: 0.75rem 0; border: 1px solid rgba(255,255,255,0.05); 
+        }
+        .msg-content code { 
+            background: rgba(0,0,0,0.2); padding: 0.15rem 0.3rem; 
+            border-radius: 0.25rem; font-family: ui-monospace, monospace; font-size: 0.85em; color: #a5b4fc; 
+        }
+        .msg-content pre code { background: transparent; padding: 0; color: #e2e8f0; }
+        .msg-content ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 0.8rem; }
+        .msg-content ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 0.8rem; }
+        .msg-content li { margin-bottom: 0.25rem; }
+    </style>
+
+    <script>
+        const fileInput = document.getElementById('csv-file');
+        const uploadBtn = document.getElementById('upload-btn');
+        const uploadStatus = document.getElementById('upload-status');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const chatContainer = document.getElementById('chat-container');
+        const emptyState = document.getElementById('empty-state');
+
+        let isReady = false;
+
+        // Auto resize textarea based on content
+        chatInput.addEventListener('input', function() {
+            this.style.height = '52px';
+            const newHeight = Math.min(this.scrollHeight, parseInt(window.getComputedStyle(this).maxHeight));
+            this.style.height = newHeight + 'px';
+            
+            if (newHeight > 52) {
+                sendBtn.style.bottom = '8px';
+            } else {
+                sendBtn.style.bottom = '14px';
+            }
+        });
+
+        // Simple Markdown to HTML formatter
+        function formatMarkdown(text) {
+            let html = text
+                // Headers
+                .replace(/^### (.*$)/gim, '<h3 class="text-lg font-bold mt-4 mb-2 text-white">$1</h3>')
+                .replace(/^## (.*$)/gim, '<h2 class="text-xl font-bold mt-5 mb-2 border-b border-white/10 pb-1 text-white">$1</h2>')
+                .replace(/^# (.*$)/gim, '<h1 class="text-2xl font-bold mt-6 mb-3 border-b border-white/10 pb-2 text-white">$1</h1>')
+                // Formats
+                .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
+                // Code sections
+                .replace(/```(?:html|css|js|json|python)?\n([\s\S]*?)```/g, '<pre class="custom-scrollbar"><code>$1</code></pre>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>')
+                // Lists
+                .replace(/^\- (.*$)/gim, '<li>$1</li>')
+                .replace(/^\* (.*$)/gim, '<li>$1</li>')
+                .replace(/^\d+\.\s+(.*$)/gim, '<li>$1</li>');
+                
+            // Wrap loose list items into ul sets
+            html = html.replace(/(<li>.*<\/li>(?:\n<li>.*<\/li>)*)/gim, '<ul class="mt-2 mb-2">$1</ul>');
+            
+            // Paragraph isolation
+            const parts = html.split('\n\n');
+            html = parts.map(p => {
+                if(p.trim().startsWith('<pre') || p.trim().startsWith('<ul') || p.trim().startsWith('<h')) return p;
+                return `<p>${p.replace(/\n/g, '<br>')}</p>`; // keep inline linebreakes as br
+            }).join('');
+            
+            return html;
+        }
+
+        function addMessage(text, isUser=false) {
+            if (emptyState) emptyState.style.display = 'none';
+
+            const div = document.createElement('div');
+            div.className = 'flex w-full mb-8 justify-center px-4 md:px-0';
+            
+            const contentClass = isUser 
+                ? 'bg-[#3b82f6]/10 border-[#3b82f6]/20' 
+                : 'bg-msgbot border-white/5';
+                
+            const wrapper = document.createElement('div');
+            wrapper.className = `max-w-4xl w-full flex space-x-4 ${isUser ? 'flex-row-reverse space-x-reverse' : ''}`;
+
+            // Avatar Container
+            const avatar = document.createElement('div');
+            avatar.className = `w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/10 ${isUser ? 'bg-gradient-to-br from-blue-500 to-indigo-600' : 'bg-gradient-to-br from-emerald-400 to-green-600'}`;
+            avatar.innerHTML = isUser ? '<i class="fa-solid fa-user text-white text-sm"></i>' : '<i class="fa-solid fa-robot text-white text-md"></i>';
+
+            // Text Bubble Container
+            const bubble = document.createElement('div');
+            bubble.className = `flex-1 px-5 py-4 rounded-2xl border shadow-sm markdown-body text-[15px] text-gray-300 msg-content leading-relaxed ${contentClass} ${isUser ? 'rounded-tr-sm' : 'rounded-tl-sm'}`;
+            
+            if (isUser) {
+                bubble.textContent = text; 
+            } else {
+                bubble.innerHTML = formatMarkdown(text);
+            }
+
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(bubble);
+            div.appendChild(wrapper);
+            
+            chatContainer.appendChild(div);
+            // Smooth scroll to element bottom
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+            return div;
+        }
+
+        function showLoader() {
+            if (emptyState) emptyState.style.display = 'none';
+            
+            const div = document.createElement('div');
+            div.id = 'typing-loader';
+            div.className = 'flex w-full mb-8 justify-center px-4 md:px-0 opacity-0 transition-opacity duration-300';
+            
+            const wrapper = document.createElement('div');
+            wrapper.className = 'max-w-4xl w-full flex space-x-4';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-white/10 bg-gradient-to-br from-emerald-400 to-green-600';
+            avatar.innerHTML = '<i class="fa-solid fa-robot text-white text-md"></i>';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'px-6 py-5 rounded-2xl rounded-tl-sm border border-white/5 bg-msgbot shadow-sm flex items-center space-x-2';
+            
+            // 3 dots bouncing
+            bubble.innerHTML = `
+                <div class="w-2 h-2 rounded-full bg-gray-400 animate-[bounce_1s_infinite_0ms]"></div>
+                <div class="w-2 h-2 rounded-full bg-gray-400 animate-[bounce_1s_infinite_200ms]"></div>
+                <div class="w-2 h-2 rounded-full bg-gray-400 animate-[bounce_1s_infinite_400ms]"></div>
+            `;
+
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(bubble);
+            div.appendChild(wrapper);
+            
+            chatContainer.appendChild(div);
+            
+            // Hack to trigger fade in transition
+            setTimeout(() => div.classList.remove('opacity-0'), 10);
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        }
+
+        function removeLoader() {
+            const loader = document.getElementById('typing-loader');
+            if (loader) {
+                loader.classList.add('opacity-0');
+                setTimeout(() => loader.remove(), 300); // 300ms transition time
+            }
+        }
+
+        uploadBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', async (e) => {
+            if (e.target.files.length === 0) return;
+            const file = e.target.files[0];
+            
+            if (!file.name.endsWith('.csv')) {
+                uploadStatus.innerHTML = '<span class="text-red-400"><i class="fa-solid fa-circle-exclamation mr-1"></i> Lütfen bir .csv dosyası seçin.</span>';
+                return;
+            }
+            
+            uploadStatus.innerHTML = '<span class="text-blue-400 animate-pulse"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Dosya analiz ediliyor...</span>';
+            uploadBtn.disabled = true;
+            uploadBtn.classList.add("opacity-50", "cursor-not-allowed");
+            
+            const formData = new FormData();
+            formData.append("file", file);
+            
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if (res.ok) {
+                    uploadStatus.innerHTML = '<span class="text-green-400 font-medium"><i class="fa-solid fa-check-circle mr-1"></i> Hazır! Sorularınızı sorabilirsiniz.</span>';
+                    
+                    isReady = true;
+                    // Enable chat inputs
+                    chatInput.disabled = false;
+                    sendBtn.disabled = false;
+                    chatInput.placeholder = "Veri setindeki verilerle ilgili sorun (Örn: Kaç satır var?)...";
+                    chatInput.focus();
+                    
+                    // Replace empty state with ready state
+                    if(emptyState) {
+                        emptyState.innerHTML = `
+                            <div class="w-20 h-20 mb-4 rounded-3xl bg-green-500/10 border border-green-500/20 flex items-center justify-center shadow-[0_0_30px_rgba(34,197,94,0.15)] text-green-400">
+                                <i class="fa-solid fa-database text-4xl"></i>
+                            </div>
+                            <h2 class="text-2xl font-semibold mb-2">Başarıyla Analiz Edildi!</h2>
+                            <p class="text-sm text-gray-400 max-w-sm text-center leading-relaxed">
+                                CSV dosyanız arka planda belleğe alındı. Qwen2.5 yapay zekasına alt kısımdan verilerle alakalı sorular sorabilirsiniz.
+                            </p>
+                        `;
+                    }
+                } else {
+                    uploadStatus.innerHTML = `<span class="text-red-400"><i class="fa-solid fa-circle-exclamation mr-1"></i> ${data.error || "Sunucu Hatası."}</span>`;
+                }
+            } catch(err) {
+                uploadStatus.innerHTML = '<span class="text-red-400"><i class="fa-solid fa-circle-xmark mr-1"></i> Bağlantı hatası.</span>';
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.classList.remove("opacity-50", "cursor-not-allowed");
+            }
+        });
+
+        async function sendMessage() {
+            if (!isReady) return;
+            const msg = chatInput.value.trim();
+            if(!msg) return;
+            
+            // Clean input
+            chatInput.value = '';
+            chatInput.style.height = '52px';
+            sendBtn.style.bottom = '14px';
+            
+            // Add Message
+            addMessage(msg, true);
+            showLoader();
+            
+            // Disable interactions while waiting
+            chatInput.disabled = true;
+            sendBtn.disabled = true;
+            
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg })
+                });
+                const data = await res.json();
+                
+                // Set slight delay for natural flow effect
+                setTimeout(() => {
+                    removeLoader();
+                    setTimeout(() => {
+                        if (res.ok) {
+                            addMessage(data.cevap);
+                        } else {
+                            addMessage("**[HATA]:** " + (data.error || "Bilinmeyen bir hata durumu."));
+                        }
+                    }, 150);
+                }, 300);
+                
+            } catch(err) {
+                removeLoader();
+                addMessage("**[SİSTEM]:** Sunucuya ulaşılamadı. Flask çalışıyor mu kontrol edin.");
+            } finally {
+                chatInput.disabled = false;
+                sendBtn.disabled = false;
+                chatInput.focus();
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keydown', (e) => {
+            if(e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
